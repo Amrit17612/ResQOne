@@ -48,12 +48,16 @@ export const CitizenGovernanceView = () => {
 
   // Compute per-citizen stats
   const citizenStats = citizens.map((cit) => {
-    const userIncidents = incidents.filter(
-      (inc) =>
+    const citPhone10 = cit.phone ? cit.phone.replace(/\D/g, '').slice(-10) : '';
+    const userIncidents = incidents.filter((inc) => {
+      const incPhone10 = inc.reporterPhone ? inc.reporterPhone.replace(/\D/g, '').slice(-10) : '';
+      return (
         inc.reporterId === cit._id ||
         inc.reporterId?._id === cit._id ||
-        (cit.email && inc.reporterEmail === cit.email)
-    );
+        (cit.email && inc.reporterEmail === cit.email) ||
+        (citPhone10 && incPhone10 && citPhone10 === incPhone10)
+      );
+    });
     const total = userIncidents.length;
     const verifiedOrResolved = userIncidents.filter((i) =>
       ['VERIFIED', 'ASSIGNED', 'DISPATCHED', 'TEAM_ON_THE_WAY', 'ON_SCENE', 'ASSISTANCE_IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(

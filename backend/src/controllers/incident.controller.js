@@ -82,6 +82,16 @@ export const createIncident = async (req, res) => {
           )}%): ${geminiResult.summary}`;
         }
       }
+    } else if (aiAdvisory.confidenceScore >= 0.8 && aiAdvisory.suggestedDepartments?.length > 0) {
+      // High-confidence text/advisory auto-verification
+      initialStatus = IncidentStatus.VERIFIED;
+      initialDepartments = aiAdvisory.suggestedDepartments.map((d) =>
+        d === 'AMBULANCE' ? 'HOSPITAL' : d
+      );
+      if (!initialDepartments.includes('POLICE')) initialDepartments.push('POLICE');
+      aiNoteText = `AUTO-VERIFIED by AI Advisory (${Math.round(
+        aiAdvisory.confidenceScore * 100
+      )}% confidence). Priority: ${initialPriority}. Routed to: ${initialDepartments.join(', ')}.`;
     }
 
     const newIncident = await Incident.create({
