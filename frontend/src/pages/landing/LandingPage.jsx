@@ -54,10 +54,10 @@ export const LandingPage = () => {
               Staff Terminal
             </NavLink>
             <NavLink
-              to="/citizen-auth"
-              className="px-3 py-2 text-xs font-bold text-slate-200 hover:text-white hover:bg-slate-800 rounded-lg transition"
+              to="/citizen"
+              className="px-3.5 py-2 text-xs font-bold bg-resq-crimson hover:bg-red-600 text-white rounded-lg shadow-md transition"
             >
-              Citizen Login / Sign Up
+              Report an Incident
             </NavLink>
             <NavLink
               to="/official-login"
@@ -110,11 +110,11 @@ export const LandingPage = () => {
               📟 Staff Terminal
             </NavLink>
             <NavLink
-              to="/citizen-auth"
+              to="/citizen"
               onClick={() => setMobileMenuOpen(false)}
-              className="block w-full py-2.5 px-3 text-xs font-bold text-slate-200 bg-slate-800/60 border border-slate-700/60 rounded-lg"
+              className="block w-full py-2.5 px-3 text-xs font-bold text-white bg-resq-crimson rounded-lg"
             >
-              👤 Citizen Login / Sign Up
+              🚨 Report an Incident
             </NavLink>
             <NavLink
               to="/official-login"
@@ -184,10 +184,10 @@ export const LandingPage = () => {
             </div>
 
             <NavLink
-              to="/citizen-auth"
-              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-xs transition flex items-center justify-center space-x-2 shadow-lg"
+              to="/citizen"
+              className="w-full bg-resq-crimson hover:bg-red-600 text-white font-bold py-3 rounded-xl text-xs transition flex items-center justify-center space-x-2 shadow-lg"
             >
-              <span>Access Citizen Portal</span>
+              <span>Report an Incident</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
             </NavLink>
           </div>

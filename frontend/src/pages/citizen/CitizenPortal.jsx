@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
 import { CitizenGovernanceView } from '../../components/citizen/CitizenGovernanceView';
+import { CitizenVerificationModal } from '../../components/citizen/CitizenVerificationModal';
 import api from '../../services/api';
 import { getOfflineDrafts, saveOfflineDraft, removeOfflineDraft } from '../../services/offlineSync';
 import {
@@ -124,6 +125,8 @@ export const CitizenPortal = () => {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [offlineDrafts, setOfflineDrafts] = useState([]);
+  const [showVerifyModal, setShowVerifyModal] = useState(false);
+  const [verifiedReporter, setVerifiedReporter] = useState(null);
 
   useEffect(() => {
     fetchHospitals();
@@ -158,16 +161,31 @@ export const CitizenPortal = () => {
       alert('Please enter a valid 10-digit emergency contact number or leave it blank.');
       return;
     }
+
+    if (!user && !verifiedReporter) {
+      setShowVerifyModal(true);
+      return;
+    }
+
+    await submitIncidentPayload(verifiedReporter);
+  };
+
+  const submitIncidentPayload = async (reporterInfo = null) => {
     setSubmitting(true);
     setMessage('');
+
+    const finalName = reporterInfo?.name || reporterName || user?.name || 'Anonymous Citizen';
+    const finalPhone =
+      reporterInfo?.phone ||
+      (reporterPhone ? `+91 ${reporterPhone}` : user?.phone || 'Not provided');
 
     const payload = {
       title,
       description,
       category,
       subcategory: subcategory || undefined,
-      reporterName: reporterName || 'Anonymous Citizen',
-      reporterPhone: reporterPhone ? `+91 ${reporterPhone}` : 'Not provided',
+      reporterName: finalName,
+      reporterPhone: finalPhone,
       address,
       latitude: lat,
       longitude: lng,
@@ -716,6 +734,19 @@ export const CitizenPortal = () => {
           </div>
         </div>
       </div>
+
+      <CitizenVerificationModal
+        isOpen={showVerifyModal}
+        onClose={() => setShowVerifyModal(false)}
+        initialName={reporterName}
+        initialPhone={reporterPhone}
+        onVerified={async (info) => {
+          setVerifiedReporter(info);
+          if (info.name) setReporterName(info.name);
+          setShowVerifyModal(false);
+          await submitIncidentPayload(info);
+        }}
+      />
     </DashboardLayout>
   );
 };
