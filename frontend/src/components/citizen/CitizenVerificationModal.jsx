@@ -80,6 +80,7 @@ export const CitizenVerificationModal = ({
       ) {
         const generated = String(Math.floor(100000 + Math.random() * 900000));
         setDemoOtp(generated);
+        setOtp(generated);
         setConfirmationResult({ isDemo: true });
         setError('');
       } else {
@@ -284,20 +285,9 @@ export const CitizenVerificationModal = ({
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-3 text-xs">
-              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-emerald-800 space-y-1">
-                <div className="flex items-center space-x-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                  <span>
-                    {demoOtp
-                      ? `Test Mode OTP generated for +91 ${phone}:`
-                      : `OTP sent to +91 ${phone}. Please enter it below:`}
-                  </span>
-                </div>
-                {demoOtp && (
-                  <div className="font-mono font-black text-sm text-emerald-900 bg-white px-2.5 py-1 rounded border border-emerald-300 inline-block">
-                    OTP: {demoOtp}
-                  </div>
-                )}
+              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-emerald-800 flex items-center space-x-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <span>OTP sent to +91 {phone}. Please verify below:</span>
               </div>
 
               <div>
