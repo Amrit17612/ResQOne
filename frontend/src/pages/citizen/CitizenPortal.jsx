@@ -15,7 +15,10 @@ import {
   PhoneCall,
   Activity,
   Compass,
-  ArrowRight
+  ArrowRight,
+  Camera,
+  Upload,
+  X
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -106,6 +109,8 @@ export const CitizenPortal = () => {
   const [trackInput, setTrackInput] = useState('');
   const [trackedIncident, setTrackedIncident] = useState(null);
   const [photoUrl, setPhotoUrl] = useState('');
+  const [imageBase64, setImageBase64] = useState('');
+  const [imageMimeType, setImageMimeType] = useState('image/jpeg');
   const [hasPhoto, setHasPhoto] = useState(false);
   const [evidenceException, setEvidenceException] = useState('IMMEDIATE_EMERGENCY');
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -158,7 +163,10 @@ export const CitizenPortal = () => {
       reporterPhone: reporterPhone ? `+91 ${reporterPhone}` : 'Not provided',
       address,
       latitude: lat,
-      longitude: lng
+      longitude: lng,
+      mediaUrls: hasPhoto && photoUrl ? [photoUrl] : undefined,
+      imageBase64: hasPhoto && imageBase64 ? imageBase64 : undefined,
+      imageMimeType: hasPhoto && imageBase64 ? imageMimeType : undefined
     };
 
     if (!isOnline) {
@@ -173,9 +181,25 @@ export const CitizenPortal = () => {
     try {
       const { data } = await api.post('/incidents', payload);
       if (data.success) {
-        setReferenceId(data.incident.referenceId);
-        setMessage(`Emergency Logged Successfully! Unique Tracking ID: ${data.incident.referenceId}`);
-        resetForm();
+        const inc = data.incident;
+        if (inc.status === 'REJECTED') {
+          setReferenceId('');
+          setMessage(
+            `❌ Report Auto-Declined by AI: ${inc.verificationDetails?.rejectionReason || 'Image was flagged as non-emergency or fake.'}`
+          );
+        } else if (inc.status === 'VERIFIED') {
+          setReferenceId(inc.referenceId);
+          setMessage(
+            `✅ AI Verified & Auto-Dispatched! Priority: ${inc.priority} | Alerted: ${
+              inc.assignedDepartments?.join(', ') || 'Emergency Units'
+            } | Tracking ID: ${inc.referenceId}`
+          );
+          resetForm();
+        } else {
+          setReferenceId(inc.referenceId);
+          setMessage(`Emergency Logged Successfully! Unique Tracking ID: ${inc.referenceId}`);
+          resetForm();
+        }
       }
     } catch (err) {
       // If server failed, save to offline queue
@@ -190,6 +214,42 @@ export const CitizenPortal = () => {
   const resetForm = () => {
     setTitle('');
     setDescription('');
+    setPhotoUrl('');
+    setImageBase64('');
+  };
+
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1024;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+        setImageBase64(compressedDataUrl);
+        setImageMimeType('image/jpeg');
+        setHasPhoto(true);
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
   };
 
   const syncDraft = async (draft) => {
@@ -403,10 +463,53 @@ export const CitizenPortal = () => {
                 </div>
 
                 {hasPhoto ? (
-                  <div>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <label className="flex items-center justify-center space-x-2 bg-resq-blue hover:bg-blue-700 text-white font-bold py-2.5 px-3 rounded-lg text-xs cursor-pointer transition shadow-sm">
+                        <Camera className="w-4 h-4" />
+                        <span>Capture Live Camera</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={handleImageFileChange}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <label className="flex items-center justify-center space-x-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold py-2.5 px-3 rounded-lg text-xs cursor-pointer transition shadow-sm">
+                        <Upload className="w-4 h-4" />
+                        <span>Upload Photo</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageFileChange}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    {imageBase64 && (
+                      <div className="relative inline-block">
+                        <img
+                          src={imageBase64}
+                          alt="Incident Evidence Preview"
+                          className="h-32 w-auto rounded-lg border border-slate-300 object-cover shadow-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setImageBase64('')}
+                          className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow hover:bg-red-700"
+                          title="Remove photo"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+
                     <input
                       type="text"
-                      placeholder="Paste Image URL or camera link (JPG, PNG, WEBP)"
+                      placeholder="Or paste Image URL (JPG, PNG, WEBP)"
                       value={photoUrl}
                       onChange={(e) => setPhotoUrl(e.target.value)}
                       className="w-full text-xs border border-slate-300 rounded-lg p-2 focus:ring-2 focus:ring-resq-blue outline-none"

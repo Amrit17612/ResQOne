@@ -5,6 +5,7 @@ import { getIO } from '../events/socket.js';
 import { IncidentStatus, UserRole } from '../constants/enums.js';
 import { AuditLog } from '../models/audit.model.js';
 import { routeApprovedIncident } from '../services/incidentRoutingService.js';
+import { analyzeIncidentWithGemini } from '../services/geminiTriageService.js';
 
 export const createIncident = async (req, res) => {
   try {
@@ -21,6 +22,8 @@ export const createIncident = async (req, res) => {
       reporterName,
       reporterPhone,
       mediaUrls,
+      imageBase64,
+      imageMimeType,
       locationSource,
       accuracy,
       locationConfirmed,
@@ -32,7 +35,54 @@ export const createIncident = async (req, res) => {
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const referenceId = `RESQ-${dateStr}-${String(count + 1).padStart(4, '0')}`;
 
-    const aiAdvisory = await AIServiceClient.analyzeIncident(title, description);
+    let aiAdvisory = await AIServiceClient.analyzeIncident(title, description);
+    let initialStatus = IncidentStatus.PENDING_VERIFICATION;
+    let initialPriority = priority || aiAdvisory.suggestedPriority;
+    let initialDepartments = [];
+    let rejectionReason = '';
+    let aiNoteText = aiAdvisory.summary;
+
+    if (imageBase64) {
+      const geminiResult = await analyzeIncidentWithGemini({
+        imageBase64,
+        imageMimeType,
+        category,
+        subcategory,
+        title,
+        description
+      });
+
+      if (geminiResult) {
+        aiAdvisory = {
+          suggestedCategory: geminiResult.detectedCategory || aiAdvisory.suggestedCategory,
+          suggestedPriority: geminiResult.severity,
+          suggestedDepartments: geminiResult.suggestedDepartments,
+          confidenceScore: geminiResult.confidenceScore,
+          summary: geminiResult.summary
+        };
+        initialPriority = geminiResult.severity;
+
+        if (!geminiResult.isRealEmergency || !geminiResult.isAuthenticPhoto) {
+          initialStatus = IncidentStatus.REJECTED;
+          rejectionReason =
+            geminiResult.rejectionReason ||
+            geminiResult.summary ||
+            'AI flagged image as fake, emoji, or non-emergency.';
+          aiNoteText = `AUTO-DECLINED by Gemini Vision AI: ${rejectionReason}`;
+        } else if (geminiResult.confidenceScore >= 0.75 && geminiResult.suggestedDepartments.length > 0) {
+          initialStatus = IncidentStatus.VERIFIED;
+          initialDepartments = geminiResult.suggestedDepartments;
+          aiNoteText = `AUTO-VERIFIED by Gemini Vision AI (${Math.round(
+            geminiResult.confidenceScore * 100
+          )}% confidence). Priority: ${initialPriority}. Routed to: ${initialDepartments.join(', ')}.`;
+        } else {
+          initialStatus = IncidentStatus.PENDING_VERIFICATION;
+          aiNoteText = `Manual Verification Required (AI Confidence: ${Math.round(
+            geminiResult.confidenceScore * 100
+          )}%): ${geminiResult.summary}`;
+        }
+      }
+    }
 
     const newIncident = await Incident.create({
       referenceId,
@@ -41,8 +91,8 @@ export const createIncident = async (req, res) => {
       reporterPhone: reporterPhone || 'Not provided',
       category: category || aiAdvisory.suggestedCategory,
       subcategory: subcategory || null,
-      priority: priority || aiAdvisory.suggestedPriority,
-      status: IncidentStatus.PENDING_VERIFICATION,
+      priority: initialPriority,
+      status: initialStatus,
       title,
       description,
       location: {
@@ -55,23 +105,46 @@ export const createIncident = async (req, res) => {
         locationConfirmed: locationConfirmed !== false
       },
       mediaUrls: mediaUrls || [],
-      evidenceStatus: evidenceStatus || (mediaUrls?.length ? 'VERIFIED_ATTACHED' : 'EMERGENCY_EXCEPTION'),
+      evidenceStatus:
+        evidenceStatus || (mediaUrls?.length || imageBase64 ? 'VERIFIED_ATTACHED' : 'EMERGENCY_EXCEPTION'),
       evidenceExceptionReason,
-      assignedDepartments: [],
+      assignedDepartments: initialDepartments,
+      verificationDetails:
+        initialStatus === IncidentStatus.REJECTED
+          ? { verifiedAt: new Date(), rejectionReason }
+          : initialStatus === IncidentStatus.VERIFIED
+          ? { verifiedAt: new Date() }
+          : undefined,
       aiAdvisory,
       notes: [
         {
           authorName: 'ResQOne AI System',
           authorRole: 'AI_ADVISORY',
-          text: aiAdvisory.summary,
+          text: aiNoteText,
           createdAt: new Date()
         }
       ]
     });
 
+    if (initialStatus === IncidentStatus.VERIFIED) {
+      try {
+        await routeApprovedIncident(newIncident._id, {
+          name: 'Gemini Vision AI',
+          role: 'AI_ADVISORY'
+        });
+      } catch (routingErr) {
+        console.error('[Gemini Auto-Routing Warning]', routingErr.message);
+      }
+    }
+
     try {
       const io = getIO();
       io.to('dept:central_admin').emit('incident:new', newIncident);
+      if (initialStatus === IncidentStatus.VERIFIED) {
+        initialDepartments.forEach((dept) => {
+          io.to(`dept:${dept.toLowerCase()}`).emit('incident:assigned', newIncident);
+        });
+      }
       io.emit('incident:public_broadcast', {
         referenceId: newIncident.referenceId,
         category: newIncident.category,

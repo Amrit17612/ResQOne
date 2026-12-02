@@ -123,7 +123,11 @@ export const incidentCreateSchema = z.object({
     }, {
       message: 'Reporter contact number must be a valid 10-digit number'
     }),
-  mediaUrls: z.array(z.string().url()).optional()
+  mediaUrls: z.array(z.string().url()).optional(),
+  imageBase64: z.string().optional(),
+  imageMimeType: z.string().optional(),
+  evidenceStatus: z.string().optional(),
+  evidenceExceptionReason: z.string().optional()
 });
 
 export const incidentVerifySchema = z.object({
