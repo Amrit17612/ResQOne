@@ -163,11 +163,19 @@ export default function CitizenLiveTracking({ incident }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
           {TIMELINE_STEPS.map((step, idx) => {
+            const st = incident.status;
+            const hasDispatchedUnit = incident.activeUnits?.length > 0;
             const isCompleted =
               idx === 0 ||
-              (incident.status === 'VERIFIED' && idx <= 1) ||
-              (incident.status === 'IN_PROGRESS' && idx <= 3) ||
-              (incident.status === 'RESOLVED' && idx <= 5);
+              (idx === 1 &&
+                (hasDispatchedUnit ||
+                  ['DISPATCHED', 'TEAM_ON_THE_WAY', 'ON_SCENE', 'ASSISTANCE_IN_PROGRESS', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(st))) ||
+              (idx === 2 &&
+                ['ON_SCENE', 'ASSISTANCE_IN_PROGRESS', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(st)) ||
+              (idx === 3 &&
+                ['ASSISTANCE_IN_PROGRESS', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(st)) ||
+              (idx === 4 && ['RESOLVED', 'CLOSED'].includes(st)) ||
+              (idx === 5 && ['RESOLVED', 'CLOSED'].includes(st));
 
             return (
               <div
