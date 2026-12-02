@@ -108,7 +108,7 @@ export const CitizenPortal = () => {
   const [subcategory, setSubcategory] = useState('');
   const [reporterName, setReporterName] = useState('');
   const [reporterPhone, setReporterPhone] = useState('');
-  const [address, setAddress] = useState('Connaught Place Inner Circle, New Delhi');
+  const [address, setAddress] = useState('');
   const [lat, setLat] = useState(28.6315);
   const [lng, setLng] = useState(77.2167);
 
@@ -186,7 +186,7 @@ export const CitizenPortal = () => {
       subcategory: subcategory || undefined,
       reporterName: finalName,
       reporterPhone: finalPhone,
-      address,
+      address: address || `GPS Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
       latitude: lat,
       longitude: lng,
       mediaUrls: hasPhoto && photoUrl ? [photoUrl] : undefined,
@@ -567,12 +567,27 @@ export const CitizenPortal = () => {
                   onClick={() => {
                     if (navigator.geolocation) {
                       navigator.geolocation.getCurrentPosition(
-                        (pos) => {
-                          setLat(pos.coords.latitude);
-                          setLng(pos.coords.longitude);
-                          alert('GPS Coordinates updated from browser location.');
+                        async (pos) => {
+                          const newLat = pos.coords.latitude;
+                          const newLng = pos.coords.longitude;
+                          setLat(newLat);
+                          setLng(newLng);
+                          try {
+                            const res = await fetch(
+                              `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${newLat}&lon=${newLng}`
+                            );
+                            const geo = await res.json();
+                            if (geo?.display_name) {
+                              setAddress(geo.display_name);
+                            } else {
+                              setAddress(`GPS Location (${newLat.toFixed(4)}, ${newLng.toFixed(4)})`);
+                            }
+                          } catch (err) {
+                            setAddress(`GPS Location (${newLat.toFixed(4)}, ${newLng.toFixed(4)})`);
+                          }
+                          alert('Live GPS Coordinates & Address updated!');
                         },
-                        () => alert('Unable to fetch GPS. Defaulting to Delhi NCR.')
+                        () => alert('Unable to fetch GPS. Please allow location permission.')
                       );
                     }
                   }}
