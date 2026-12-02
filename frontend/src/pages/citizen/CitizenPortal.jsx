@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
+import { useAuth } from '../../context/AuthContext';
+import { CitizenGovernanceView } from '../../components/citizen/CitizenGovernanceView';
 import api from '../../services/api';
 import { getOfflineDrafts, saveOfflineDraft, removeOfflineDraft } from '../../services/offlineSync';
 import {
@@ -94,6 +96,11 @@ const SUBCATEGORIES = {
 };
 
 export const CitizenPortal = () => {
+  const { user } = useAuth();
+  if (user?.role === 'SUPER_ADMIN' || user?.role === 'CENTRAL_ADMIN') {
+    return <CitizenGovernanceView />;
+  }
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('ROAD_ACCIDENT');

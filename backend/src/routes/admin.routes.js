@@ -42,7 +42,7 @@ router.get(
   getAuditLogs
 );
 
-router.get('/users', authenticate, authorize([UserRole.SUPER_ADMIN]), getAllUsers);
+router.get('/users', authenticate, authorize([UserRole.SUPER_ADMIN, UserRole.CENTRAL_ADMIN]), getAllUsers);
 
 export default router;
 

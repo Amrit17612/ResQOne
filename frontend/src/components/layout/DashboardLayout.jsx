@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 
 const navItems = [
-  { name: 'Citizen Portal', path: '/citizen', icon: AlertTriangle, roles: ['CITIZEN', 'SUPER_ADMIN'] },
+  { name: 'Citizen Portal', adminName: 'Citizen Directory', path: '/citizen', icon: AlertTriangle, roles: ['CITIZEN', 'CENTRAL_ADMIN', 'SUPER_ADMIN'] },
   { name: 'Live Tracking', path: '/track-incident', icon: Compass, roles: ['CITIZEN', 'CENTRAL_ADMIN', 'SUPER_ADMIN'] },
   { name: 'Central Admin', path: '/admin', icon: ShieldAlert, roles: ['CENTRAL_ADMIN', 'SUPER_ADMIN'] },
   { name: 'Police Command', path: '/police', icon: Shield, roles: ['POLICE_DISPATCHER', 'SUPER_ADMIN'] },
@@ -112,7 +112,11 @@ export const DashboardLayout = ({ children, title, subtitle }) => {
                   }
                 >
                   <Icon className="w-4 h-4 flex-shrink-0" />
-                  <span className="truncate">{item.name}</span>
+                  <span className="truncate">
+                    {item.adminName && (user?.role === 'SUPER_ADMIN' || user?.role === 'CENTRAL_ADMIN')
+                      ? item.adminName
+                      : item.name}
+                  </span>
                 </NavLink>
               );
             })}
