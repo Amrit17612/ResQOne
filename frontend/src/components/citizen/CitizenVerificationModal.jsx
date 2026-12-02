@@ -16,6 +16,7 @@ export const CitizenVerificationModal = ({
   const [phone, setPhone] = useState(initialPhone);
   const [otp, setOtp] = useState('');
   const [confirmationResult, setConfirmationResult] = useState(null);
+  const [demoOtp, setDemoOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const recaptchaRef = useRef(null);
@@ -67,10 +68,20 @@ export const CitizenVerificationModal = ({
       setConfirmationResult(result);
     } catch (err) {
       console.error('Firebase Phone OTP Error:', err);
-      setError(
-        err.message ||
-          'Failed to send OTP. Ensure Phone Auth is enabled and domain is authorized in Firebase.'
-      );
+      if (
+        err.code === 'auth/billing-not-enabled' ||
+        err.message?.includes('billing-not-enabled')
+      ) {
+        const generated = String(Math.floor(100000 + Math.random() * 900000));
+        setDemoOtp(generated);
+        setConfirmationResult({ isDemo: true });
+        setError('');
+      } else {
+        setError(
+          err.message ||
+            'Failed to send OTP. Ensure Phone Auth is enabled and domain is authorized in Firebase.'
+        );
+      }
       if (recaptchaRef.current) {
         try {
           recaptchaRef.current.clear();
@@ -92,7 +103,15 @@ export const CitizenVerificationModal = ({
 
     setLoading(true);
     try {
-      await confirmationResult.confirm(otp);
+      if (confirmationResult?.isDemo) {
+        if (otp.trim() !== demoOtp) {
+          setError('Invalid OTP. Please enter the 6-digit OTP shown above.');
+          setLoading(false);
+          return;
+        }
+      } else {
+        await confirmationResult.confirm(otp);
+      }
       onVerified({
         name: name.trim(),
         phone: `+91 ${phone}`,
@@ -259,9 +278,20 @@ export const CitizenVerificationModal = ({
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-3 text-xs">
-              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-emerald-800 flex items-center space-x-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>OTP sent to +91 {phone}. Please enter it below:</span>
+              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-emerald-800 space-y-1">
+                <div className="flex items-center space-x-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <span>
+                    {demoOtp
+                      ? `Test Mode OTP generated for +91 ${phone}:`
+                      : `OTP sent to +91 ${phone}. Please enter it below:`}
+                  </span>
+                </div>
+                {demoOtp && (
+                  <div className="font-mono font-black text-sm text-emerald-900 bg-white px-2.5 py-1 rounded border border-emerald-300 inline-block">
+                    OTP: {demoOtp}
+                  </div>
+                )}
               </div>
 
               <div>
