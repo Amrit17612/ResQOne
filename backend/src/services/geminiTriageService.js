@@ -39,7 +39,7 @@ Evaluate strictly and return ONLY valid JSON with this exact schema:
   "isAuthenticPhoto": boolean,
   "confidenceScore": number,
   "severity": "CRITICAL" | "HIGH" | "MEDIUM" | "LOW",
-  "detectedCategory": "FIRE" | "ROAD_ACCIDENT" | "MEDICAL_EMERGENCY" | "CRIME" | "NATURAL_DISASTER" | "RESCUE_REQUEST" | "OTHER",
+  "detectedCategory": "ROAD_ACCIDENT" | "FIRE" | "CRIME" | "MEDICAL_EMERGENCY" | "NATURAL_DISASTER" | "FLOOD" | "EARTHQUAKE" | "BUILDING_COLLAPSE" | "RESCUE_REQUEST" | "LANDSLIDE" | "CYCLONE" | "CLOUDBURST" | "EVACUATION_REQUIRED" | "RELIEF_REQUIRED" | "OTHER",
   "suggestedDepartments": string[],
   "summary": string,
   "rejectionReason": string
@@ -50,16 +50,18 @@ Rules:
    - If the image is an emoji, cartoon, meme, drawing, screenshot of text/icons, or unrelated selfie/object -> set "isAuthenticPhoto": false, "isRealEmergency": false, "confidenceScore": 0.95, and explain in "rejectionReason".
    - If the image shows a trivial/non-emergency flame (like a matchstick, lighter, candle, stove) -> set "isRealEmergency": false, "isAuthenticPhoto": true, "confidenceScore": 0.95, "rejectionReason": "Trivial/non-emergency flame detected (matchstick/candle/lighter). Not a reportable fire emergency."
 2. Severity & Scale:
-   - Bus/truck collision, multi-vehicle pileup, overturned heavy vehicle, large building/forest fire, severe structural collapse -> "CRITICAL" or "HIGH".
+   - Bus/truck collision, multi-vehicle pileup, overturned heavy vehicle, large building/forest fire, severe structural collapse, flood/earthquake/landslide -> "CRITICAL" or "HIGH".
    - Standard car/auto accident or moderate hazard -> "MEDIUM".
    - Minor bike/scooter slip or minor fender-bender -> "LOW".
 3. Smart Department Routing (allowed values: "POLICE", "FIRE_RESCUE", "HOSPITAL", "DISASTER_MANAGEMENT"):
-   - Building/City Fire -> ["FIRE_RESCUE", "POLICE", "HOSPITAL"]
-   - Forest/Wildland Fire -> ["FIRE_RESCUE", "DISASTER_MANAGEMENT"]
-   - Road Accident -> ["HOSPITAL", "POLICE"] (add "FIRE_RESCUE" ONLY if fire or trapped victims are visible)
-   - Medical Emergency -> ["HOSPITAL"]
-   - Crime -> ["POLICE"]
-   - Natural Disaster / Flood / Collapse -> ["DISASTER_MANAGEMENT", "FIRE_RESCUE", "POLICE", "HOSPITAL"]
+   - "POLICE" is common and MUST be included for all real emergencies.
+   - FIRE (Building/City Fire) -> ["FIRE_RESCUE", "POLICE", "HOSPITAL"]
+   - FIRE (Forest/Wildland Fire) -> ["FIRE_RESCUE", "DISASTER_MANAGEMENT", "POLICE"]
+   - ROAD_ACCIDENT -> ["HOSPITAL", "POLICE"] (add "FIRE_RESCUE" ONLY if fire or trapped victims are visible)
+   - MEDICAL_EMERGENCY -> ["HOSPITAL", "POLICE"]
+   - CRIME -> ["POLICE"]
+   - NATURAL_DISASTER / FLOOD / EARTHQUAKE / LANDSLIDE / CYCLONE / CLOUDBURST / EVACUATION_REQUIRED / RELIEF_REQUIRED -> ["DISASTER_MANAGEMENT", "POLICE", "HOSPITAL", "FIRE_RESCUE"] (include "FIRE_RESCUE" & "HOSPITAL" when rescue or casualties are likely)
+   - BUILDING_COLLAPSE / RESCUE_REQUEST -> ["FIRE_RESCUE", "DISASTER_MANAGEMENT", "HOSPITAL", "POLICE"]
 4. Confidence Score:
    - 0.0 to 1.0 representing how confident you are in the classification and authenticity.
    - If image is blurry, dark, or ambiguous -> set confidenceScore < 0.70 so a human Central Admin can manually review.`;
