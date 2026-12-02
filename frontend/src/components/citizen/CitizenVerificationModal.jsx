@@ -40,11 +40,17 @@ export const CitizenVerificationModal = ({
   if (!isOpen) return null;
 
   const setupRecaptcha = () => {
-    if (!recaptchaRef.current) {
-      recaptchaRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        size: 'invisible'
-      });
+    const container = document.getElementById('recaptcha-container');
+    if (container) container.innerHTML = '';
+    if (recaptchaRef.current) {
+      try {
+        recaptchaRef.current.clear();
+      } catch (e) {}
+      recaptchaRef.current = null;
     }
+    recaptchaRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+      size: 'invisible'
+    });
     return recaptchaRef.current;
   };
 
