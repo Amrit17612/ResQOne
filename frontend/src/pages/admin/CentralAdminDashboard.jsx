@@ -42,6 +42,7 @@ export const CentralAdminDashboard = () => {
   const [overrideReason, setOverrideReason] = useState('');
   const [closureLoading, setClosureLoading] = useState(false);
   const [closureError, setClosureError] = useState('');
+  const [evidenceModalUrl, setEvidenceModalUrl] = useState(null);
 
   useEffect(() => {
     fetchIncidents();
@@ -422,6 +423,35 @@ export const CentralAdminDashboard = () => {
                     </div>
                   </div>
 
+                  {/* Submitted Evidence Photo (Image Preview + View Detail Modal) */}
+                  {selectedIncident.mediaUrls?.length > 0 && (
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-xs font-bold uppercase text-slate-600">
+                          Incident Evidence Photo
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => setEvidenceModalUrl(selectedIncident.mediaUrls[0])}
+                          className="text-xs font-bold text-resq-blue hover:underline cursor-pointer"
+                        >
+                          View Detail (Full Image) →
+                        </button>
+                      </div>
+                      <div className="flex items-center space-x-3">
+                        <img
+                          src={selectedIncident.mediaUrls[0]}
+                          alt="Incident Evidence"
+                          onClick={() => setEvidenceModalUrl(selectedIncident.mediaUrls[0])}
+                          className="h-24 w-36 object-cover rounded-lg border border-slate-300 shadow-sm cursor-pointer hover:opacity-90 transition"
+                        />
+                        <div className="text-[11px] text-slate-500">
+                          Click the image or <strong>View Detail</strong> to inspect the full-resolution photo for manual verification.
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Active Units Assigned */}
                   {selectedIncident.activeUnits?.length > 0 && (
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
@@ -545,6 +575,38 @@ export const CentralAdminDashboard = () => {
             onClose={() => setDispatchModalIncident(null)}
             onUnitDispatched={handleUnitDispatched}
           />
+        )}
+
+        {/* Full-Screen Evidence Image Modal */}
+        {evidenceModalUrl && (
+          <div
+            onClick={() => setEvidenceModalUrl(null)}
+            className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl max-w-3xl w-full p-4 shadow-2xl space-y-3"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Incident Evidence Photo — {selectedIncident?.referenceId}
+                </h3>
+                <button
+                  onClick={() => setEvidenceModalUrl(null)}
+                  className="text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100"
+                >
+                  Close ✕
+                </button>
+              </div>
+              <div className="flex justify-center bg-slate-100 rounded-xl p-2 max-h-[75vh] overflow-hidden">
+                <img
+                  src={evidenceModalUrl}
+                  alt="Full Incident Evidence"
+                  className="max-h-[70vh] w-auto object-contain rounded-lg"
+                />
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Authorized Final Incident Closure Modal */}

@@ -114,7 +114,12 @@ export const createIncident = async (req, res) => {
         accuracy: accuracy ? Number(accuracy) : 10,
         locationConfirmed: locationConfirmed !== false
       },
-      mediaUrls: mediaUrls || [],
+      mediaUrls:
+        mediaUrls && mediaUrls.length > 0
+          ? mediaUrls
+          : imageBase64
+          ? [imageBase64]
+          : [],
       evidenceStatus:
         evidenceStatus || (mediaUrls?.length || imageBase64 ? 'VERIFIED_ATTACHED' : 'EMERGENCY_EXCEPTION'),
       evidenceExceptionReason,
