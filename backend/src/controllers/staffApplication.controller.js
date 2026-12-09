@@ -504,7 +504,8 @@ export const activateStaffAccount = async (req, res) => {
 
     // Verify token hash
     const secret = process.env.HMAC_SECRET || 'resqone_activation_secret_pepper_2026';
-    const computedHash = crypto.createHmac('sha256', secret).update(token).digest('hex');
+    const cleanToken = String(token || '').trim();
+    const computedHash = crypto.createHmac('sha256', secret).update(cleanToken).digest('hex');
 
     const expectedBuffer = Buffer.from(application.activationTokenHash, 'hex');
     const actualBuffer = Buffer.from(computedHash, 'hex');
