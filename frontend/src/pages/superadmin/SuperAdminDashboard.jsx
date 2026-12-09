@@ -79,6 +79,23 @@ export const SuperAdminDashboard = () => {
     }
   };
 
+  const handleGenerateCredentials = async (appId) => {
+    setActionLoading(true);
+    try {
+      const { data } = await api.post(`/organizations/applications/${appId}/generate-credentials`);
+      if (data.success) {
+        alert(data.message || 'Activation Credentials & Link dispatched to official email!');
+        fetchAdminData();
+      } else {
+        alert(data.message || 'Failed to dispatch activation link.');
+      }
+    } catch (e) {
+      alert(e.response?.data?.message || 'Error dispatching activation link.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleUpdateStatus = async (appId, status, note) => {
     setActionLoading(true);
     try {
