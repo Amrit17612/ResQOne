@@ -4,7 +4,8 @@ import {
   updateAmbulanceStatus,
   updateAmbulanceLocation,
   createHospitalAmbulance,
-  dispatchHospitalAmbulance
+  dispatchHospitalAmbulance,
+  updateHospitalAmbulance
 } from '../controllers/ambulance.controller.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
 import { validateBody } from '../middleware/validate.js';
@@ -27,6 +28,13 @@ router.post(
   authenticate,
   authorize([UserRole.HOSPITAL_COORDINATOR, UserRole.CENTRAL_ADMIN, UserRole.SUPER_ADMIN]),
   dispatchHospitalAmbulance
+);
+
+router.put(
+  '/:id',
+  authenticate,
+  authorize([UserRole.HOSPITAL_COORDINATOR, UserRole.HOSPITAL_ADMIN]),
+  updateHospitalAmbulance
 );
 
 router.patch(

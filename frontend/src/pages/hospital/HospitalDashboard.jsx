@@ -46,6 +46,8 @@ export const HospitalDashboard = () => {
 
   // Ambulance Modal state
   const [showAmbulanceModal, setShowAmbulanceModal] = useState(false);
+  const [editingAmbulance, setEditingAmbulance] = useState(null);
+  const [hospitalDecisions, setHospitalDecisions] = useState({});
   const [newAmbulance, setNewAmbulance] = useState({
     vehicleNumber: '',
     driverName: '',
@@ -290,17 +292,30 @@ export const HospitalDashboard = () => {
             </button>
 
             {isSuperAdmin ? (
-              <button
-                onClick={() => setActiveTab('analytics')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
-                  activeTab === 'analytics'
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5" />
-                <span>Incident Coverage & Success Rate</span>
-              </button>
+              <>
+                <button
+                  onClick={() => setActiveTab('analytics')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
+                    activeTab === 'analytics'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Incident Coverage & Success Rate</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('ambulances')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-1.5 ${
+                    activeTab === 'ambulances'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <Truck className="w-3.5 h-3.5" />
+                  <span>Ambulance Fleet ({hospitalAmbulances.length})</span>
+                </button>
+              </>
             ) : (
               <>
                 <button
@@ -677,16 +692,25 @@ export const HospitalDashboard = () => {
                   <span>Hospital Ambulance Fleet & Driver Units</span>
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Ambulance vehicles and paramedics permanently stationed at {selectedHospital?.name || 'this hospital'}.
+                  Total: <strong>{hospitalAmbulances.length}</strong> • Available (Vacant):{' '}
+                  <strong className="text-emerald-600">
+                    {hospitalAmbulances.filter((a) => a.status === 'AVAILABLE').length}
+                  </strong>{' '}
+                  • Dispatched:{' '}
+                  <strong className="text-amber-600">
+                    {hospitalAmbulances.filter((a) => a.status !== 'AVAILABLE').length}
+                  </strong>
                 </p>
               </div>
-              <button
-                onClick={() => setShowAmbulanceModal(true)}
-                className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center space-x-1.5 transition shadow-sm"
-              >
-                <PlusCircle className="w-4 h-4" />
-                <span>Add Hospital Ambulance</span>
-              </button>
+              {!isSuperAdmin && (
+                <button
+                  onClick={() => setShowAmbulanceModal(true)}
+                  className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center space-x-1.5 transition shadow-sm"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>Add Hospital Ambulance</span>
+                </button>
+              )}
             </div>
 
             {hospitalAmbulances.length === 0 ? (
@@ -737,22 +761,32 @@ export const HospitalDashboard = () => {
                         <Navigation className="w-3.5 h-3.5" />
                         <span>GPS Live Connected</span>
                       </span>
-                      {amb.status !== 'AVAILABLE' && (
-                        <button
-                          onClick={async () => {
-                            try {
-                              await api.patch(`/ambulances/${amb._id}/status`, { status: 'AVAILABLE' });
-                              alert('Ambulance marked Available at hospital base.');
-                              fetchData();
-                            } catch (e) {
-                              alert('Error updating status');
-                            }
-                          }}
-                          className="text-xs text-teal-700 font-bold hover:underline"
-                        >
-                          Mark Available
-                        </button>
-                      )}
+                      <div className="flex items-center space-x-3">
+                        {!isSuperAdmin && (
+                          <button
+                            onClick={() => setEditingAmbulance({ ...amb })}
+                            className="text-xs text-resq-blue font-bold hover:underline"
+                          >
+                            Edit Driver
+                          </button>
+                        )}
+                        {!isSuperAdmin && amb.status !== 'AVAILABLE' && (
+                          <button
+                            onClick={async () => {
+                              try {
+                                await api.patch(`/ambulances/${amb._id}/status`, { status: 'AVAILABLE' });
+                                alert('Ambulance marked Available at hospital base.');
+                                fetchData();
+                              } catch (e) {
+                                alert('Error updating status');
+                              }
+                            }}
+                            className="text-xs text-teal-700 font-bold hover:underline"
+                          >
+                            Mark Available
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -982,6 +1016,115 @@ export const HospitalDashboard = () => {
                     className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg"
                   >
                     Register Ambulance
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+        {/* Modal: Edit Hospital Ambulance & Driver (Hospital Only) */}
+        {editingAmbulance && (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+              <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+                <h3 className="font-bold text-sm text-slate-900 flex items-center space-x-2">
+                  <Truck className="w-4 h-4 text-resq-blue" />
+                  <span>Edit Ambulance & Driver Details</span>
+                </h3>
+                <button
+                  onClick={() => setEditingAmbulance(null)}
+                  className="text-slate-400 hover:text-slate-600 font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    const { data } = await api.put(`/ambulances/${editingAmbulance._id}`, {
+                      vehicleNumber: editingAmbulance.vehicleNumber,
+                      driverName: editingAmbulance.driverName,
+                      driverPhone: editingAmbulance.driverPhone,
+                      paramedicName: editingAmbulance.paramedicName,
+                      ambulanceType: editingAmbulance.ambulanceType
+                    });
+                    if (data.success) {
+                      alert('Ambulance & driver details updated!');
+                      setEditingAmbulance(null);
+                      fetchData();
+                    }
+                  } catch (err) {
+                    alert(err.response?.data?.message || 'Error updating ambulance');
+                  }
+                }}
+                className="space-y-3 text-xs"
+              >
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Vehicle Number</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingAmbulance.vehicleNumber}
+                    onChange={(e) =>
+                      setEditingAmbulance({ ...editingAmbulance, vehicleNumber: e.target.value.toUpperCase() })
+                    }
+                    className="w-full border border-slate-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-resq-blue font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Driver Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingAmbulance.driverName}
+                    onChange={(e) =>
+                      setEditingAmbulance({ ...editingAmbulance, driverName: e.target.value })
+                    }
+                    className="w-full border border-slate-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-resq-blue"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Driver Phone</label>
+                  <input
+                    type="tel"
+                    required
+                    maxLength={10}
+                    value={editingAmbulance.driverPhone}
+                    onChange={(e) =>
+                      setEditingAmbulance({
+                        ...editingAmbulance,
+                        driverPhone: e.target.value.replace(/\D/g, '').slice(0, 10)
+                      })
+                    }
+                    className="w-full border border-slate-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-resq-blue"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Paramedic Name</label>
+                  <input
+                    type="text"
+                    value={editingAmbulance.paramedicName || ''}
+                    onChange={(e) =>
+                      setEditingAmbulance({ ...editingAmbulance, paramedicName: e.target.value })
+                    }
+                    className="w-full border border-slate-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-resq-blue"
+                  />
+                </div>
+                <div className="pt-2 flex justify-end space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingAmbulance(null)}
+                    className="px-4 py-2 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 font-bold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-resq-blue hover:bg-blue-700 text-white font-bold rounded-lg"
+                  >
+                    Save Changes
                   </button>
                 </div>
               </form>

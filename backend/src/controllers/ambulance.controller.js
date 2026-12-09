@@ -136,3 +136,39 @@ export const dispatchHospitalAmbulance = async (req, res) => {
   }
 };
 
+/**
+ * Update Hospital Ambulance & Driver Details (Hospital Only)
+ */
+export const updateHospitalAmbulance = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { vehicleNumber, driverName, driverPhone, paramedicName, ambulanceType } = req.body;
+
+    const ambulance = await Ambulance.findById(id);
+    if (!ambulance) {
+      return res.status(404).json({ success: false, message: 'Ambulance not found' });
+    }
+
+    if (vehicleNumber) ambulance.vehicleNumber = vehicleNumber.trim().toUpperCase();
+    if (driverName) ambulance.driverName = driverName.trim();
+    if (driverPhone) ambulance.driverPhone = driverPhone.trim();
+    if (paramedicName) ambulance.paramedicName = paramedicName.trim();
+    if (ambulanceType) ambulance.ambulanceType = ambulanceType;
+
+    await ambulance.save();
+
+    try {
+      const io = getIO();
+      io.emit('ambulance:status_updated', ambulance);
+    } catch (e) {}
+
+    return res.status(200).json({
+      success: true,
+      message: 'Ambulance & driver details updated.',
+      ambulance
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
