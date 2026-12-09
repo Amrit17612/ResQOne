@@ -143,7 +143,7 @@ export const HospitalDashboard = () => {
         } catch (e) {}
 
         try {
-          const orgId = user?.organizationId || hospRes.data?.hospitals?.[0]?._id;
+          const orgId = user?.organizationId || (hospRes.data?.hospitals?.find((h) => h.registrationNumber === user?.badgeNumber)?._id);
           if (orgId) {
             const { data: appData } = await api.get(`/staff-applications/organization/${orgId}`);
             if (appData.success) {
