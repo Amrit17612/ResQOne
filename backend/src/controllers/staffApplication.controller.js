@@ -31,8 +31,14 @@ export const getEligibleOrganizations = async (req, res) => {
     if (role) {
       if (['DOCTOR', 'AMBULANCE_DRIVER', 'NURSE', 'BED_MANAGER', 'HOSPITAL_EMERGENCY_COORDINATOR', 'OTHER_HOSPITAL_STAFF'].includes(role)) {
         filter.organizationType = 'HOSPITAL';
+      } else if (['SHELTER_MANAGER', 'SHELTER_STAFF'].includes(role)) {
+        filter.organizationType = { $in: ['SHELTER_PROVIDER', 'SHELTER'] };
+      } else if (['POLICE_OFFICER', 'POLICE_DISPATCHER', 'TRAFFIC_OFFICER', 'PATROL_OFFICER'].includes(role)) {
+        filter.organizationType = 'POLICE';
+      } else if (['FIREFIGHTER', 'FIRE_COMMANDER', 'FIRE_TRUCK_DRIVER', 'RESCUE_TEAM_MEMBER'].includes(role)) {
+        filter.organizationType = 'FIRE_RESCUE';
       } else if (role === 'VOLUNTEER') {
-        filter.organizationType = { $in: ['DISASTER_RELIEF_NGO', 'SHELTER_PROVIDER', 'HOSPITAL'] };
+        filter.organizationType = { $in: ['DISASTER_RELIEF_NGO', 'NGO'] };
       }
     }
 
