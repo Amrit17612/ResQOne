@@ -93,7 +93,15 @@ export const submitStaffApplication = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Selected organization not found.' });
     }
 
-    if (organization.status !== 'APPROVED') {
+    if (
+      ![
+        'APPROVED',
+        'SUCCESSFULLY_REGISTERED',
+        'ACTIVE',
+        'ACTIVATION_PENDING',
+        'CREDENTIALS_SENT'
+      ].includes(organization.status)
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Applications can only be submitted to fully approved and active organizations.'
