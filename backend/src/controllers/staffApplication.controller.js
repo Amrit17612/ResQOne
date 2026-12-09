@@ -167,7 +167,7 @@ export const submitStaffApplication = async (req, res) => {
     } catch (e) {}
 
     // Send confirmation email
-    await sendSecurityEmail({
+    sendSecurityEmail({
       to: email,
       subject: `ResQOne Application Submitted: ${applicationId}`,
       html: `
@@ -210,7 +210,7 @@ export const requestStaffTrackingOTP = async (req, res) => {
     application.trackingOtpAttempts = 0;
     await application.save();
 
-    await sendSecurityEmail({
+    sendSecurityEmail({
       to: application.email,
       subject: `Your ResQOne Staff Tracking OTP: ${rawOTP}`,
       html: `
@@ -367,7 +367,7 @@ export const approveStaffApplication = async (req, res) => {
     const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
     const activationLink = `${clientUrl}/activate-staff?token=${rawActivationToken}&appId=${application.applicationId}`;
 
-    await sendSecurityEmail({
+    sendSecurityEmail({
       to: application.email,
       subject: `ResQOne Account Approved: Set Your Password (${assignedStaffId})`,
       html: `
@@ -420,7 +420,7 @@ export const rejectStaffApplication = async (req, res) => {
 
     await application.save();
 
-    await sendSecurityEmail({
+    sendSecurityEmail({
       to: application.email,
       subject: `ResQOne Application Update: ${application.applicationId}`,
       html: `
