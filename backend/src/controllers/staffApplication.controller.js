@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { StaffApplication, StaffApplicationStatus } from '../models/staffApplication.model.js';
