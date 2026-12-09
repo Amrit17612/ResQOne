@@ -19,7 +19,7 @@ export const sendSecurityEmail = async ({ to, subject, html, text }) => {
           to: [{ email: to }],
           subject,
           htmlContent: html || `<p>${text}</p>`,
-          textContent: text || ''
+          textContent: text || (html ? html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : subject)
         },
         {
           headers: {
