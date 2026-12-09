@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import api from '../../services/api';
 import socket from '../../services/socket';
@@ -44,16 +45,22 @@ const DRIVER_STAGES = [
 
 export const AmbulanceDriverDashboard = () => {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') || 'active';
   const [assignedIncident, setAssignedIncident] = useState(null);
+  const [historyIncidents, setHistoryIncidents] = useState([]);
   const [assignedUnit, setAssignedUnit] = useState(null);
   const [currentStage, setCurrentStage] = useState('UNIT_DISPATCHED');
   const [isGpsStreaming, setIsGpsStreaming] = useState(false);
-  const [gpsCoords, setGpsCoords] = useState([28.5672, 77.2090]); // AIIMS default
+  const [gpsCoords, setGpsCoords] = useState([31.2487, 75.6988]); // Base Hospital default
+  const [routeCoords, setRouteCoords] = useState([]);
+  const [routeInfo, setRouteInfo] = useState(null);
   const [timer, setTimer] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [loadingUnit, setLoadingUnit] = useState(true);
 
   useEffect(() => {
+    fetchHospitalBaseCoords();
     fetchActiveAssignment();
     fetchMyUnit();
 
@@ -61,6 +68,19 @@ export const AmbulanceDriverDashboard = () => {
       if (timer) clearInterval(timer);
     };
   }, [timer]);
+
+  const fetchHospitalBaseCoords = async () => {
+    try {
+      const { data } = await api.get('/hospitals');
+      if (data.success && data.hospitals?.length > 0) {
+        const myHosp =
+          data.hospitals.find((h) => h._id === user?.organizationId) || data.hospitals[0];
+        if (myHosp?.location?.coordinates?.length === 2) {
+          setGpsCoords([myHosp.location.coordinates[1], myHosp.location.coordinates[0]]);
+        }
+      }
+    } catch (e) {}
+  };
 
   const fetchMyUnit = async () => {
     try {
@@ -103,10 +123,41 @@ export const AmbulanceDriverDashboard = () => {
       if (data.success && data.incidents?.length > 0) {
         setAssignedIncident(data.incidents[0]);
       }
+
+      const { data: histData } = await api.get('/incidents');
+      if (histData.success) {
+        setHistoryIncidents(
+          (histData.incidents || []).filter((i) => i.status === 'RESOLVED' || i.status === 'CLOSED')
+        );
+      }
     } catch (e) {
       console.warn('Assignment fetch note:', e.message);
     }
   };
+
+  // Fetch real road route via OSRM whenever driver or incident coords change
+  useEffect(() => {
+    const incCoords = assignedIncident?.location?.coordinates;
+    if (!incCoords || incCoords.length < 2) return;
+    const [incLng, incLat] = incCoords;
+    const [drvLat, drvLng] = gpsCoords;
+
+    fetch(
+      `https://router.project-osrm.org/route/v1/driving/${drvLng},${drvLat};${incLng},${incLat}?overview=full&geometries=geojson`
+    )
+      .then((r) => r.json())
+      .then((res) => {
+        const route = res?.routes?.[0];
+        if (route?.geometry?.coordinates) {
+          setRouteCoords(route.geometry.coordinates.map(([lng, lat]) => [lat, lng]));
+          setRouteInfo({
+            distanceKm: (route.distance / 1000).toFixed(1),
+            durationMin: Math.max(1, Math.round(route.duration / 60))
+          });
+        }
+      })
+      .catch(() => {});
+  }, [gpsCoords[0], gpsCoords[1], assignedIncident?._id]);
 
   const handleStageUpdate = async (stage) => {
     const activeUnitId = user?.unitId || assignedUnit?._id;
@@ -274,7 +325,19 @@ export const AmbulanceDriverDashboard = () => {
 
           {/* Real-Time Route Map */}
           <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl h-[560px] relative">
-            <MapContainer center={gpsCoords} zoom={13} scrollWheelZoom={true} className="h-full w-full">
+            {routeInfo && (
+              <div className="absolute top-3 right-3 z-[1000] bg-slate-900/90 text-white px-3.5 py-2 rounded-xl border border-slate-700 shadow-lg text-xs font-bold flex items-center space-x-3">
+                <span>🛣️ {routeInfo.distanceKm} km</span>
+                <span className="text-emerald-400">⏱️ ETA: {routeInfo.durationMin} min</span>
+              </div>
+            )}
+            <MapContainer
+              key={`${gpsCoords[0].toFixed(3)}-${gpsCoords[1].toFixed(3)}`}
+              center={gpsCoords}
+              zoom={13}
+              scrollWheelZoom={true}
+              className="h-full w-full"
+            >
               <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -305,18 +368,52 @@ export const AmbulanceDriverDashboard = () => {
 
               {assignedIncident?.location?.coordinates && (
                 <Polyline
-                  positions={[
-                    gpsCoords,
-                    [assignedIncident.location.coordinates[1], assignedIncident.location.coordinates[0]]
-                  ]}
-                  color="#f59e0b"
-                  weight={4}
-                  dashArray="5, 8"
+                  positions={
+                    routeCoords.length > 0
+                      ? routeCoords
+                      : [
+                          gpsCoords,
+                          [assignedIncident.location.coordinates[1], assignedIncident.location.coordinates[0]]
+                        ]
+                  }
+                  color="#2563eb"
+                  weight={5}
                 />
               )}
             </MapContainer>
           </div>
         </div>
+        {activeTab === 'history' && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <h3 className="text-base font-bold text-slate-800 border-b border-slate-100 pb-3">
+              Completed Assignments History ({historyIncidents.length})
+            </h3>
+            {historyIncidents.length === 0 ? (
+              <p className="text-xs text-slate-400 py-8 text-center">
+                No completed trips recorded yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {historyIncidents.map((inc) => (
+                  <div key={inc._id} className="py-3 flex justify-between items-center text-xs">
+                    <div>
+                      <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded mr-2">
+                        {inc.referenceId}
+                      </span>
+                      <span className="font-bold text-slate-900">{inc.title}</span>
+                      <p className="text-slate-500 mt-0.5">
+                        📍 {inc.location?.address || 'GPS Location'} • {new Date(inc.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
+                      {inc.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );

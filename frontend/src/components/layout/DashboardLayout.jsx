@@ -31,6 +31,8 @@ const navItems = [
   { name: 'Verified Incidents', path: '/hospital?tab=incidents', icon: Activity, roles: ['HOSPITAL_COORDINATOR', 'HOSPITAL_ADMIN'] },
   { name: 'Ambulance Fleet', path: '/hospital?tab=ambulances', icon: Truck, roles: ['HOSPITAL_COORDINATOR', 'HOSPITAL_ADMIN'] },
   { name: 'Staff & Applications', path: '/hospital?tab=staff', icon: Users, roles: ['HOSPITAL_COORDINATOR', 'HOSPITAL_ADMIN'] },
+  { name: 'Assigned Incident', path: '/ambulance-driver?tab=active', icon: Compass, roles: ['AMBULANCE_DRIVER', 'AMBULANCE_PARAMEDIC'] },
+  { name: 'Trip History', path: '/ambulance-driver?tab=history', icon: Activity, roles: ['AMBULANCE_DRIVER', 'AMBULANCE_PARAMEDIC'] },
   { name: 'Disaster Hub', path: '/disaster', icon: CloudLightning, roles: ['DISASTER_OFFICER', 'SUPER_ADMIN'] },
   { name: 'Shelter & Relief', path: '/shelter', icon: Home, roles: ['SHELTER_MANAGER', 'SUPER_ADMIN'] },
   { name: 'Volunteer Ops', path: '/volunteer', icon: Users, roles: ['VOLUNTEER', 'SUPER_ADMIN'] },
