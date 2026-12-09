@@ -125,6 +125,24 @@ export const dispatchHospitalAmbulance = async (req, res) => {
     ambulance.activeIncidentId = incidentId;
     await ambulance.save();
 
+    // Update Incident status to DISPATCHED and link ambulance
+    try {
+      const { Incident } = await import('../models/incident.model.js');
+      const inc = await Incident.findById(incidentId);
+      if (inc) {
+        inc.status = 'DISPATCHED';
+        inc.activeUnits.push({
+          unitId: ambulance._id,
+          unitIdentifier: ambulance.vehicleNumber,
+          departmentType: 'AMBULANCE',
+          status: 'DISPATCHED'
+        });
+        await inc.save();
+        const io = getIO();
+        io.emit('incident:updated', inc);
+      }
+    } catch (e) {}
+
     try {
       const io = getIO();
       io.emit('ambulance:dispatched', { ambulanceId, incidentId });

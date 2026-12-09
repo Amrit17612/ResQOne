@@ -83,7 +83,23 @@ export const AmbulanceDriverDashboard = () => {
 
   const fetchActiveAssignment = async () => {
     try {
-      const { data } = await api.get('/incidents?priority=CRITICAL');
+      const { data: ambData } = await api.get('/ambulances');
+      if (ambData.success && ambData.ambulances?.length > 0) {
+        const myAmb =
+          ambData.ambulances.find(
+            (a) =>
+              a.activeIncidentId &&
+              ((user?.phone && a.driverPhone?.includes(user.phone.slice(-10))) ||
+                (user?.name && a.driverName?.toLowerCase() === user.name.toLowerCase()))
+          ) || ambData.ambulances.find((a) => a.activeIncidentId);
+
+        if (myAmb?.activeIncidentId) {
+          setAssignedIncident(myAmb.activeIncidentId);
+          setAssignedUnit(myAmb);
+          return;
+        }
+      }
+      const { data } = await api.get('/incidents?status=DISPATCHED');
       if (data.success && data.incidents?.length > 0) {
         setAssignedIncident(data.incidents[0]);
       }
@@ -109,6 +125,21 @@ export const AmbulanceDriverDashboard = () => {
         note: `Paramedic driver updated stage: ${stage}`
       });
     } catch (e) {}
+
+    if (stage === 'PATIENT_HANDOVER_COMPLETED') {
+      try {
+        if (assignedUnit?._id) {
+          await api.patch(`/ambulances/${assignedUnit._id}/status`, { status: 'AVAILABLE' });
+        }
+        if (assignedIncident?._id) {
+          await api.patch(`/incidents/${assignedIncident._id}/status`, {
+            status: 'RESOLVED',
+            note: 'Patient handed over to hospital. Ambulance now available.'
+          });
+        }
+        setStatusMessage('Handover complete! You are now marked AVAILABLE for the next emergency.');
+      } catch (e) {}
+    }
   };
 
   const toggleGpsBroadcast = () => {
