@@ -28,7 +28,15 @@ import {
 export const HospitalDashboard = () => {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-  const [activeTab, setActiveTab] = useState('beds'); // 'beds' | 'analytics' | 'ambulances' | 'staff'
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(tabParam || 'beds'); // 'beds' | 'analytics' | 'ambulances' | 'staff' | 'incidents'
+
+  useEffect(() => {
+    if (tabParam && ['beds', 'analytics', 'ambulances', 'staff', 'incidents'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
   const [hospitals, setHospitals] = useState([]);
   const [selectedHospital, setSelectedHospital] = useState(null);
   const [allocationRequests, setAllocationRequests] = useState([]);
