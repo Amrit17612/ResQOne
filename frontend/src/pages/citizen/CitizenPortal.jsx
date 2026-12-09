@@ -227,10 +227,19 @@ export const CitizenPortal = () => {
         }
       }
     } catch (err) {
-      // If server failed, save to offline queue
-      saveOfflineDraft(payload);
-      setOfflineDrafts(getOfflineDrafts());
-      setMessage('Server unreachable. Saved to Offline Drafts queue.');
+      if (!err.response) {
+        // Truly offline or server unreachable
+        saveOfflineDraft(payload);
+        setOfflineDrafts(getOfflineDrafts());
+        setMessage('Server unreachable. Saved to Offline Drafts queue.');
+      } else {
+        const errMsg =
+          err.response?.data?.errors?.join(', ') ||
+          err.response?.data?.message ||
+          'Failed to submit report. Please check your details.';
+        alert(`Submission Error: ${errMsg}`);
+        setMessage(`❌ ${errMsg}`);
+      }
     } finally {
       setSubmitting(false);
     }
