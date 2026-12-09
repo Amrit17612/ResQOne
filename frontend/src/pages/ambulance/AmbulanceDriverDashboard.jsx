@@ -111,23 +111,22 @@ export const AmbulanceDriverDashboard = () => {
     try {
       const { data: ambData } = await api.get('/ambulances');
       if (ambData.success && ambData.ambulances?.length > 0) {
-        const myAmb =
-          ambData.ambulances.find(
-            (a) =>
-              a.activeIncidentId &&
-              ((user?.phone && a.driverPhone?.includes(user.phone.slice(-10))) ||
-                (user?.name && a.driverName?.toLowerCase() === user.name.toLowerCase()))
-          ) || ambData.ambulances.find((a) => a.activeIncidentId);
+        const myAmb = ambData.ambulances.find(
+          (a) =>
+            (user?.phone && a.driverPhone?.includes(user.phone.slice(-10))) ||
+            (user?.name && a.driverName?.toLowerCase() === user.name.toLowerCase())
+        );
 
-        if (myAmb?.activeIncidentId) {
-          setAssignedIncident(myAmb.activeIncidentId);
+        if (myAmb) {
           setAssignedUnit(myAmb);
-          return;
+          if (myAmb.activeIncidentId) {
+            setAssignedIncident(myAmb.activeIncidentId);
+          } else {
+            setAssignedIncident(null);
+          }
+        } else {
+          setAssignedIncident(null);
         }
-      }
-      const { data } = await api.get('/incidents?status=DISPATCHED');
-      if (data.success && data.incidents?.length > 0) {
-        setAssignedIncident(data.incidents[0]);
       }
 
       const { data: histData } = await api.get('/incidents');
