@@ -301,13 +301,17 @@ export const getOrganizationStaffApplications = async (req, res) => {
       const { Hospital } = await import('../models/hospital.model.js');
       const hosp = await Hospital.findById(organizationId);
       if (hosp) {
-        const orgApp = await OrganizationApplication.findOne({
-          $or: [
-            { registrationNumber: hosp.registrationNumber },
-            { organizationName: hosp.name }
-          ]
-        });
-        if (orgApp) possibleOrgIds.push(orgApp._id.toString());
+        const orConditions = [];
+        if (hosp.registrationNumber) {
+          orConditions.push({ registrationNumber: hosp.registrationNumber });
+        }
+        if (hosp.name) {
+          orConditions.push({ organizationName: hosp.name });
+        }
+        if (orConditions.length > 0) {
+          const orgApp = await OrganizationApplication.findOne({ $or: orConditions });
+          if (orgApp) possibleOrgIds.push(orgApp._id.toString());
+        }
       }
     } catch (e) {}
 
