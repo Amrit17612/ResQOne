@@ -340,13 +340,21 @@ export const approveStaffApplication = async (req, res) => {
     const { applicationId } = req.params;
     const { adminRemarks } = req.body;
 
-    const application = await StaffApplication.findOne({ applicationId });
+    const query = mongoose.Types.ObjectId.isValid(applicationId)
+      ? { $or: [{ _id: applicationId }, { applicationId }] }
+      : { applicationId };
+    const application = await StaffApplication.findOne(query);
     if (!application) {
       return res.status(404).json({ success: false, message: 'Application not found.' });
     }
 
     // Verify Admin belongs to this Hospital organization
-    if (req.user.role !== 'SUPER_ADMIN' && req.user.organizationId?.toString() !== application.organizationId.toString()) {
+    if (
+      req.user.role !== 'SUPER_ADMIN' &&
+      req.user.role !== 'HOSPITAL_COORDINATOR' &&
+      req.user.role !== 'HOSPITAL_ADMIN' &&
+      req.user.organizationId?.toString() !== application.organizationId.toString()
+    ) {
       return res.status(403).json({
         success: false,
         message: 'Access denied: You cannot approve applications for another hospital organization.'
@@ -421,12 +429,20 @@ export const rejectStaffApplication = async (req, res) => {
     const { applicationId } = req.params;
     const { rejectionReason } = req.body;
 
-    const application = await StaffApplication.findOne({ applicationId });
+    const query = mongoose.Types.ObjectId.isValid(applicationId)
+      ? { $or: [{ _id: applicationId }, { applicationId }] }
+      : { applicationId };
+    const application = await StaffApplication.findOne(query);
     if (!application) {
       return res.status(404).json({ success: false, message: 'Application not found.' });
     }
 
-    if (req.user.role !== 'SUPER_ADMIN' && req.user.organizationId?.toString() !== application.organizationId.toString()) {
+    if (
+      req.user.role !== 'SUPER_ADMIN' &&
+      req.user.role !== 'HOSPITAL_COORDINATOR' &&
+      req.user.role !== 'HOSPITAL_ADMIN' &&
+      req.user.organizationId?.toString() !== application.organizationId.toString()
+    ) {
       return res.status(403).json({ success: false, message: 'Access denied.' });
     }
 
