@@ -871,7 +871,7 @@ export const HospitalDashboard = () => {
                         )}
                       </div>
 
-                      {(app.status === 'PENDING' || app.status === 'UNDER_VERIFICATION') && (
+                      {!['APPROVED', 'ACTIVE', 'REJECTED', 'CREDENTIALS_SENT', 'ACTIVATION_PENDING', 'SUCCESSFULLY_REGISTERED'].includes(app.status) && (
                         <div className="flex items-center space-x-2 flex-shrink-0">
                           <button
                             onClick={async () => {
