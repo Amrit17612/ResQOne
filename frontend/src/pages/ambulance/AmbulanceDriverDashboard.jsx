@@ -76,7 +76,13 @@ export const AmbulanceDriverDashboard = () => {
         const myHosp =
           data.hospitals.find((h) => h._id === user?.organizationId) || data.hospitals[0];
         if (myHosp?.location?.coordinates?.length === 2) {
-          setGpsCoords([myHosp.location.coordinates[1], myHosp.location.coordinates[0]]);
+          const [lng, lat] = myHosp.location.coordinates;
+          const isOldDelhiDefault = Math.abs(lat - 28.6139) < 0.1 && Math.abs(lng - 77.209) < 0.1;
+          if (isOldDelhiDefault && myHosp.address?.toLowerCase().includes('phagwara')) {
+            setGpsCoords([31.2240, 75.7708]); // Phagwara City Care Hospital
+          } else {
+            setGpsCoords([lat, lng]);
+          }
         }
       }
     } catch (e) {}
