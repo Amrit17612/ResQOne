@@ -508,6 +508,13 @@ export const CentralAdminDashboard = () => {
                         <CheckCircle className="w-4 h-4" />
                         <span>Verify & Alert Agencies</span>
                       </button>
+                    ) : selectedIncident.status === 'REJECTED' ? (
+                      <div className="flex-1 bg-red-50 border border-red-300 text-red-800 font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center space-x-2">
+                        <XCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+                        <span>
+                          Rejected{selectedIncident.verificationDetails?.rejectionReason ? `: ${selectedIncident.verificationDetails.rejectionReason}` : ''}
+                        </span>
+                      </div>
                     ) : (
                       <div className="flex-1 bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center space-x-2">
                         <CheckCircle className="w-4 h-4 text-emerald-600" />
