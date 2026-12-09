@@ -68,33 +68,21 @@ export const CitizenVerificationModal = ({
 
     setLoading(true);
     try {
-      const appVerifier = setupRecaptcha();
-      const formattedPhone = `+91${phone}`;
-      const result = await signInWithPhoneNumber(auth, formattedPhone, appVerifier);
-      setConfirmationResult(result);
-    } catch (err) {
-      console.error('Firebase Phone OTP Error:', err);
-      if (
-        err.code === 'auth/billing-not-enabled' ||
-        err.message?.includes('billing-not-enabled')
-      ) {
-        const generated = String(Math.floor(100000 + Math.random() * 900000));
-        setDemoOtp(generated);
-        setOtp(generated);
-        setConfirmationResult({ isDemo: true });
-        setError('');
+      const { data } = await api.post('/auth/citizen/send-otp', { phone });
+      if (data.success) {
+        if (data.fallbackOtp) {
+          setDemoOtp(data.fallbackOtp);
+          setOtp(data.fallbackOtp);
+        } else {
+          setDemoOtp('');
+          setOtp('');
+        }
+        setConfirmationResult({ isTwilio: true });
       } else {
-        setError(
-          err.message ||
-            'Failed to send OTP. Ensure Phone Auth is enabled and domain is authorized in Firebase.'
-        );
+        setError(data.message || 'Failed to send OTP.');
       }
-      if (recaptchaRef.current) {
-        try {
-          recaptchaRef.current.clear();
-        } catch (e) {}
-        recaptchaRef.current = null;
-      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to send OTP. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -110,22 +98,18 @@ export const CitizenVerificationModal = ({
 
     setLoading(true);
     try {
-      if (confirmationResult?.isDemo) {
-        if (otp.trim() !== demoOtp) {
-          setError('Invalid OTP. Please enter the 6-digit OTP shown above.');
-          setLoading(false);
-          return;
-        }
+      const { data } = await api.post('/auth/citizen/verify-otp', { phone, otp });
+      if (data.success) {
+        onVerified({
+          name: name.trim(),
+          phone: `+91 ${phone}`,
+          email: ''
+        });
       } else {
-        await confirmationResult.confirm(otp);
+        setError(data.message || 'Invalid OTP.');
       }
-      onVerified({
-        name: name.trim(),
-        phone: `+91 ${phone}`,
-        email: ''
-      });
     } catch (err) {
-      setError('Invalid OTP. Please check and try again.');
+      setError(err.response?.data?.message || 'Invalid OTP. Please check and try again.');
     } finally {
       setLoading(false);
     }

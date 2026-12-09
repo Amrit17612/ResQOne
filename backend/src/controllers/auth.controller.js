@@ -457,3 +457,85 @@ export const getMe = async (req, res) => {
     return res.status(500).json({ success: false, message: error.message });
   }
 };
+
+// In-memory OTP store for Citizen Mobile Verification (5 min TTL)
+const citizenOtpStore = new Map();
+
+export const sendCitizenOtp = async (req, res) => {
+  try {
+    const { phone } = req.body;
+    const digits = String(phone || '').replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) {
+      return res.status(400).json({ success: false, message: 'Valid 10-digit mobile number is required.' });
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    citizenOtpStore.set(digits, { otp, expiresAt: Date.now() + 5 * 60 * 1000 });
+
+    const sid = process.env.TWILIO_ACCOUNT_SID;
+    const token = process.env.TWILIO_AUTH_TOKEN;
+    const fromNumber = process.env.TWILIO_PHONE_NUMBER;
+
+    if (sid && token && fromNumber) {
+      try {
+        const params = new URLSearchParams();
+        params.append('To', `+91${digits}`);
+        params.append('From', fromNumber);
+        params.append('Body', `ResQOne Emergency Verification OTP: ${otp}. Valid for 5 minutes.`);
+
+        const authHeader = Buffer.from(`${sid}:${token}`).toString('base64');
+        const twRes = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${authHeader}`,
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: params.toString()
+        });
+
+        if (twRes.ok) {
+          return res.status(200).json({
+            success: true,
+            smsSent: true,
+            message: `OTP sent via SMS to +91 ${digits}`
+          });
+        } else {
+          const errBody = await twRes.text();
+          console.warn('[Twilio SMS Warning]', twRes.status, errBody);
+        }
+      } catch (twErr) {
+        console.warn('[Twilio SMS Error]', twErr.message);
+      }
+    }
+
+    // Fallback if Twilio trial restriction or missing TWILIO_PHONE_NUMBER
+    return res.status(200).json({
+      success: true,
+      smsSent: false,
+      fallbackOtp: otp,
+      message: `OTP generated for +91 ${digits}`
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const verifyCitizenOtp = async (req, res) => {
+  try {
+    const { phone, otp } = req.body;
+    const digits = String(phone || '').replace(/\D/g, '').slice(-10);
+    const record = citizenOtpStore.get(digits);
+
+    if (!record || Date.now() > record.expiresAt) {
+      return res.status(400).json({ success: false, message: 'OTP expired or not found. Please resend.' });
+    }
+    if (String(otp).trim() !== record.otp) {
+      return res.status(400).json({ success: false, message: 'Invalid OTP. Please check and try again.' });
+    }
+
+    citizenOtpStore.delete(digits);
+    return res.status(200).json({ success: true, message: 'Mobile number verified successfully.' });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
