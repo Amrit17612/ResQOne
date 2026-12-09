@@ -6,6 +6,7 @@ import { IncidentStatus, UserRole } from '../constants/enums.js';
 import { AuditLog } from '../models/audit.model.js';
 import { routeApprovedIncident } from '../services/incidentRoutingService.js';
 import { analyzeIncidentWithGemini } from '../services/geminiTriageService.js';
+import { analyzeIncidentWithCustomModel } from '../services/customModelService.js';
 
 export const createIncident = async (req, res) => {
   try {
@@ -43,14 +44,23 @@ export const createIncident = async (req, res) => {
     let aiNoteText = aiAdvisory.summary;
 
     if (imageBase64) {
-      const geminiResult = await analyzeIncidentWithGemini({
+      let visionResult = await analyzeIncidentWithCustomModel({
         imageBase64,
-        imageMimeType,
-        category,
-        subcategory,
-        title,
-        description
+        imageMimeType
       });
+
+      if (!visionResult) {
+        visionResult = await analyzeIncidentWithGemini({
+          imageBase64,
+          imageMimeType,
+          category,
+          subcategory,
+          title,
+          description
+        });
+      }
+
+      const geminiResult = visionResult;
 
       if (geminiResult) {
         aiAdvisory = {
