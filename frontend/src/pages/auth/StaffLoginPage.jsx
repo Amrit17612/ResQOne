@@ -6,7 +6,7 @@ import { Activity, ShieldCheck, KeyRound, ArrowRight, UserCheck } from 'lucide-r
 
 export const StaffLoginPage = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { loginWithToken } = useAuth();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -26,7 +26,7 @@ export const StaffLoginPage = () => {
 
       if (data.success) {
         // Save auth state in context
-        login(data.user, data.token);
+        loginWithToken(data.user, data.token);
 
         // Role-based redirect to respective individual dashboard
         const role = data.user.role;
