@@ -36,6 +36,7 @@ export const HospitalDashboard = () => {
 
   // Hospital Staff Management state (Hospital Only)
   const [staffList, setStaffList] = useState([]);
+  const [staffApplications, setStaffApplications] = useState([]);
   const [showStaffModal, setShowStaffModal] = useState(false);
   const [newStaff, setNewStaff] = useState({
     name: '',
@@ -123,12 +124,22 @@ export const HospitalDashboard = () => {
         setAmbulances(ambRes.data.ambulances || []);
       }
 
-      // Fetch Staff for this hospital (only needed for Hospital Admin)
+      // Fetch Staff & Staff Applications for this hospital (only needed for Hospital Admin)
       if (!isSuperAdmin) {
         try {
           const { data: staffData } = await api.get('/hospitals/staff/members');
           if (staffData.success) {
             setStaffList(staffData.staffMembers);
+          }
+        } catch (e) {}
+
+        try {
+          const orgId = user?.organizationId || hospRes.data?.hospitals?.[0]?._id;
+          if (orgId) {
+            const { data: appData } = await api.get(`/staff-applications/organization/${orgId}`);
+            if (appData.success) {
+              setStaffApplications(appData.applications || []);
+            }
           }
         } catch (e) {}
       }
@@ -795,7 +806,109 @@ export const HospitalDashboard = () => {
           </div>
         ) : (
           /* Staff Management Tab (Strict Hospital Data Isolation) */
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="space-y-6">
+            {/* Incoming Staff / Driver Applications */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="font-bold text-base text-slate-800">
+                    Incoming Staff & Driver Applications ({staffApplications.length})
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Review applicants who applied to join {selectedHospital?.name || 'this hospital'}. Approving sends an activation email immediately.
+                  </p>
+                </div>
+              </div>
+
+              {staffApplications.length === 0 ? (
+                <div className="text-center py-8 text-slate-400 text-xs">
+                  No pending or past staff/driver applications for this hospital yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {staffApplications.map((app) => (
+                    <div
+                      key={app._id}
+                      className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
+                            {app.applicationId}
+                          </span>
+                          <span className="font-bold text-sm text-slate-900">{app.fullName}</span>
+                          <span className="bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded text-[10px]">
+                            {app.requestedRole}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                              app.status === 'APPROVED' || app.status === 'ACTIVE'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : app.status === 'REJECTED'
+                                ? 'bg-red-100 text-red-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {app.status}
+                          </span>
+                        </div>
+                        <p className="text-slate-500">
+                          📧 {app.email} • 📞 {app.phone} • Address: {app.address || 'N/A'}
+                        </p>
+                        {app.drivingLicenseNumber && (
+                          <p className="text-slate-600 font-medium">
+                            🪪 DL: {app.drivingLicenseNumber} (Valid: {app.licenseValidity || 'N/A'})
+                          </p>
+                        )}
+                      </div>
+
+                      {(app.status === 'PENDING' || app.status === 'UNDER_VERIFICATION') && (
+                        <div className="flex items-center space-x-2 flex-shrink-0">
+                          <button
+                            onClick={async () => {
+                              try {
+                                const { data } = await api.patch(`/staff-applications/${app._id}/approve`);
+                                if (data.success) {
+                                  alert(data.message || 'Application approved & activation link emailed!');
+                                  fetchData();
+                                }
+                              } catch (e) {
+                                alert(e.response?.data?.message || 'Error approving application');
+                              }
+                            }}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-lg transition shadow-sm"
+                          >
+                            ✓ Approve & Send Activation Link
+                          </button>
+                          <button
+                            onClick={async () => {
+                              const reason = prompt('Enter reason for rejecting this application:');
+                              if (!reason) return;
+                              try {
+                                const { data } = await api.patch(`/staff-applications/${app._id}/reject`, {
+                                  rejectionReason: reason
+                                });
+                                if (data.success) {
+                                  alert('Application rejected & applicant notified.');
+                                  fetchData();
+                                }
+                              } catch (e) {
+                                alert(e.response?.data?.message || 'Error rejecting application');
+                              }
+                            }}
+                            className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold px-3.5 py-2 rounded-lg transition"
+                          >
+                            ✕ Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
             <div className="flex justify-between items-center pb-4 border-b border-slate-100">
               <div>
                 <h3 className="font-bold text-sm text-slate-800">Hospital Internal Staff Roster</h3>
@@ -831,6 +944,7 @@ export const HospitalDashboard = () => {
                 ))}
               </div>
             )}
+          </div>
           </div>
         )}
 
