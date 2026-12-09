@@ -294,7 +294,24 @@ export const getOrganizationStaffApplications = async (req, res) => {
     }
 
     const { status, role } = req.query;
-    const filter = { organizationId };
+    const possibleOrgIds = [organizationId];
+
+    // Also resolve matching OrganizationApplication _id if organizationId is a Hospital _id
+    try {
+      const { Hospital } = await import('../models/hospital.model.js');
+      const hosp = await Hospital.findById(organizationId);
+      if (hosp) {
+        const orgApp = await OrganizationApplication.findOne({
+          $or: [
+            { registrationNumber: hosp.registrationNumber },
+            { organizationName: hosp.name }
+          ]
+        });
+        if (orgApp) possibleOrgIds.push(orgApp._id.toString());
+      }
+    } catch (e) {}
+
+    const filter = { organizationId: { $in: possibleOrgIds } };
 
     if (status) filter.status = status;
     if (role) filter.requestedRole = role;
