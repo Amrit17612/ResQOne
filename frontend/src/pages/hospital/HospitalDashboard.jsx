@@ -776,36 +776,108 @@ export const HospitalDashboard = () => {
                       )}
                     </div>
 
-                    <div className="pt-2 border-t border-slate-200/60 flex justify-between items-center text-xs">
-                      <span className="text-[11px] text-slate-400 flex items-center space-x-1">
-                        <Navigation className="w-3.5 h-3.5" />
-                        <span>GPS Live Connected</span>
-                      </span>
-                      <div className="flex items-center space-x-3">
-                        {!isSuperAdmin && (
-                          <button
-                            onClick={() => setEditingAmbulance({ ...amb })}
-                            className="text-xs text-resq-blue font-bold hover:underline"
+                    <div className="pt-2 border-t border-slate-200/60 space-y-2 text-xs">
+                      {!isSuperAdmin && (
+                        <div className="flex items-center space-x-1.5">
+                          <select
+                            id={`assign-drv-${amb._id}`}
+                            defaultValue=""
+                            className="flex-1 text-[11px] border border-slate-300 rounded-lg p-1.5 bg-white outline-none focus:ring-2 focus:ring-teal-500"
                           >
-                            Edit Driver
-                          </button>
-                        )}
-                        {!isSuperAdmin && amb.status !== 'AVAILABLE' && (
+                            <option value="" disabled>
+                              -- Assign Approved Driver --
+                            </option>
+                            {[
+                              ...staffApplications
+                                .filter(
+                                  (a) =>
+                                    a.requestedRole === 'AMBULANCE_DRIVER' &&
+                                    ['APPROVED', 'ACTIVE', 'SUCCESSFULLY_REGISTERED'].includes(a.status)
+                                )
+                                .map((a) => ({ name: a.fullName, phone: a.phone })),
+                              ...staffList
+                                .filter((s) => s.role === 'AMBULANCE_DRIVER')
+                                .map((s) => ({ name: s.name, phone: s.phone }))
+                            ].map((drv, idx) => (
+                              <option key={idx} value={JSON.stringify(drv)}>
+                                {drv.name} ({drv.phone})
+                              </option>
+                            ))}
+                          </select>
                           <button
+                            type="button"
                             onClick={async () => {
+                              const el = document.getElementById(`assign-drv-${amb._id}`);
+                              if (!el || !el.value) return alert('Please select an approved driver first.');
+                              const drv = JSON.parse(el.value);
                               try {
-                                await api.patch(`/ambulances/${amb._id}/status`, { status: 'AVAILABLE' });
-                                alert('Ambulance marked Available at hospital base.');
-                                fetchData();
-                              } catch (e) {
-                                alert('Error updating status');
+                                const { data } = await api.put(`/ambulances/${amb._id}`, {
+                                  driverName: drv.name,
+                                  driverPhone: drv.phone
+                                });
+                                if (data.success) {
+                                  alert(`Driver ${drv.name} assigned to ${amb.vehicleNumber}!`);
+                                  fetchData();
+                                }
+                              } catch (err) {
+                                alert(err.response?.data?.message || 'Error assigning driver');
                               }
                             }}
-                            className="text-xs text-teal-700 font-bold hover:underline"
+                            className="bg-teal-600 hover:bg-teal-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-[11px]"
                           >
-                            Mark Available
+                            Assign
                           </button>
-                        )}
+                        </div>
+                      )}
+
+                      <div className="flex justify-between items-center">
+                        <span className="text-[11px] text-slate-400 flex items-center space-x-1">
+                          <Navigation className="w-3.5 h-3.5" />
+                          <span>GPS Live Connected</span>
+                        </span>
+                        <div className="flex items-center space-x-3">
+                          {!isSuperAdmin && (
+                            <button
+                              onClick={() => setEditingAmbulance({ ...amb })}
+                              className="text-xs text-resq-blue font-bold hover:underline"
+                            >
+                              Edit Driver
+                            </button>
+                          )}
+                          {!isSuperAdmin && amb.status !== 'AVAILABLE' && (
+                            <button
+                              onClick={async () => {
+                                try {
+                                  await api.patch(`/ambulances/${amb._id}/status`, { status: 'AVAILABLE' });
+                                  alert('Ambulance marked Available at hospital base.');
+                                  fetchData();
+                                } catch (e) {
+                                  alert('Error updating status');
+                                }
+                              }}
+                              className="text-xs text-teal-700 font-bold hover:underline"
+                            >
+                              Mark Available
+                            </button>
+                          )}
+                          {!isSuperAdmin && (
+                            <button
+                              onClick={async () => {
+                                if (!window.confirm(`Delete ambulance ${amb.vehicleNumber}?`)) return;
+                                try {
+                                  await api.delete(`/ambulances/${amb._id}`);
+                                  alert(`Ambulance ${amb.vehicleNumber} deleted.`);
+                                  fetchData();
+                                } catch (e) {
+                                  alert(e.response?.data?.message || 'Error deleting ambulance');
+                                }
+                              }}
+                              className="text-xs text-red-600 font-bold hover:underline"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1091,11 +1163,10 @@ export const HospitalDashboard = () => {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Assigned Driver Name</label>
+                  <label className="block font-bold text-slate-600 mb-1">Assigned Driver Name (Optional)</label>
                   <input
                     type="text"
-                    required
-                    placeholder="e.g. Sukhwinder Singh"
+                    placeholder="Leave blank to assign later"
                     value={newAmbulance.driverName}
                     onChange={(e) => setNewAmbulance({ ...newAmbulance, driverName: e.target.value })}
                     className="w-full border border-slate-300 rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-teal-600"
@@ -1103,10 +1174,9 @@ export const HospitalDashboard = () => {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Driver Phone Number (10 Digits)</label>
+                  <label className="block font-bold text-slate-600 mb-1">Driver Phone Number (Optional)</label>
                   <input
                     type="tel"
-                    required
                     maxLength={10}
                     placeholder="9876543210"
                     value={newAmbulance.driverPhone}

@@ -5,7 +5,8 @@ import {
   updateAmbulanceLocation,
   createHospitalAmbulance,
   dispatchHospitalAmbulance,
-  updateHospitalAmbulance
+  updateHospitalAmbulance,
+  deleteHospitalAmbulance
 } from '../controllers/ambulance.controller.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
 import { validateBody } from '../middleware/validate.js';
@@ -35,6 +36,13 @@ router.put(
   authenticate,
   authorize([UserRole.HOSPITAL_COORDINATOR, UserRole.HOSPITAL_ADMIN]),
   updateHospitalAmbulance
+);
+
+router.delete(
+  '/:id',
+  authenticate,
+  authorize([UserRole.HOSPITAL_COORDINATOR, UserRole.HOSPITAL_ADMIN]),
+  deleteHospitalAmbulance
 );
 
 router.patch(

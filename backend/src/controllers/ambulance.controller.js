@@ -86,9 +86,9 @@ export const createHospitalAmbulance = async (req, res) => {
 
     const ambulance = await Ambulance.create({
       vehicleNumber: vehicleNumber.trim().toUpperCase(),
-      driverName: driverName.trim(),
-      driverPhone: driverPhone.trim(),
-      paramedicName: (paramedicName || driverName).trim(),
+      driverName: (driverName || 'Unassigned').trim(),
+      driverPhone: (driverPhone || 'N/A').trim(),
+      paramedicName: (paramedicName || 'N/A').trim(),
       ambulanceType: ambulanceType || 'ALS',
       status: 'AVAILABLE',
       assignedHospitalId: hospitalId,
@@ -185,6 +185,22 @@ export const updateHospitalAmbulance = async (req, res) => {
       message: 'Ambulance & driver details updated.',
       ambulance
     });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * Delete Hospital Ambulance (Hospital Only)
+ */
+export const deleteHospitalAmbulance = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const ambulance = await Ambulance.findByIdAndDelete(id);
+    if (!ambulance) {
+      return res.status(404).json({ success: false, message: 'Ambulance not found' });
+    }
+    return res.status(200).json({ success: true, message: `Ambulance ${ambulance.vehicleNumber} deleted.` });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
